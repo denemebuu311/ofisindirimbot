@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 
 CHANNEL = "sanalsepet"
-KEYWORDS = ["ofis", "kırtasiye"]  # buraya yeni kelime ekleyebilirsin
+KEYWORDS = ["ofis", "kırtasiye", "TL"]  # buraya yeni kelime ekleyebilirsin
 STATE_FILE = "state.json"
 MAX_PAGES = 8  # bir çalışmada en fazla kaç sayfa geriye gidilsin
 
