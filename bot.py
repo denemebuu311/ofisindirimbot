@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 
 CHANNELS = ["sanalsepet", "firsatavi"]  # izlenecek kanallar (@ olmadan)
-KEYWORDS = ["ofis", "kırtasiye", "TL", "kargo", "düştü", "hepsiburada", "indirim", "ürünlerde", "kupon", "sepette", "premium", "özel"] # bu
+KEYWORDS = ["ofis", "kırtasiye", "kupon"] # bu
 STATE_FILE = "state.json"
 MAX_PAGES = 20  # bir çalışmada, kanal başına en fazla kaç sayfa geriye gidilsin
 
