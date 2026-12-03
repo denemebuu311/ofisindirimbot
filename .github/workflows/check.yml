@@ -2,7 +2,7 @@ name: sanalsepet-filtre
 
 on:
   schedule:
-    - cron: "*/1 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,16 +15,21 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run bot
+      - name: Run bot (dakikada bir, 5 kez)
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
-        run: python bot.py
+        run: |
+          for i in 1 2 3 4 5; do
+            python bot.py || true
+            [ "$i" -lt 5 ] && sleep 55
+          done
       - name: Save state
         run: |
           git config user.name "bot"
