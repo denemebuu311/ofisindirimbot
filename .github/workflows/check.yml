@@ -2,7 +2,7 @@ name: sanalsepet-filtre
 
 on:
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: "*/1 * * * *"
   workflow_dispatch:
 
 permissions:
