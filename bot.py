@@ -5,10 +5,10 @@ import re
 import urllib.parse
 import urllib.request
 
-CHANNEL = "sanalsepet"
-KEYWORDS = ["ofis", "kırtasiye", "TL", "kargo", "düştü", "hepsiburada", "indirim", "ürünlerde", "kupon", "sepette", "premium", "özel"]  # buraya yeni kelime ekleyebilirsin
+CHANNELS = ["sanalsepet", "firsatavi"]  # izlenecek kanallar (@ olmadan)
+KEYWORDS = ["ofis", "kırtasiye", "TL", "kargo", "düştü", "hepsiburada", "indirim", "ürünlerde", "kupon", "sepette", "premium", "özel"] # bu
 STATE_FILE = "state.json"
-MAX_PAGES = 8  # bir çalışmada en fazla kaç sayfa geriye gidilsin
+MAX_PAGES = 20  # bir çalışmada, kanal başına en fazla kaç sayfa geriye gidilsin
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -49,10 +49,10 @@ def clean(fragment: str) -> str:
     return html.unescape(fragment).strip()
 
 
-def parse(page: str):
+def parse(page: str, channel: str):
     out = []
     for chunk in page.split("tgme_widget_message_wrap")[1:]:
-        m = re.search(r'data-post="%s/(\d+)"' % CHANNEL, chunk)
+        m = re.search(r'data-post="%s/(\d+)"' % re.escape(channel), chunk, re.I)
         if not m:
             continue
         mid = int(m.group(1))
@@ -63,33 +63,39 @@ def parse(page: str):
     return out
 
 
-def load_last():
+def load_state():
     try:
         with open(STATE_FILE) as f:
-            return json.load(f).get("last_id")
+            data = json.load(f)
     except FileNotFoundError:
-        return None
+        return {}
+    if "last_ids" in data:
+        return data["last_ids"]
+    # eski biçim: {"last_id": n} -> ilk kanala ait
+    if data.get("last_id") is not None:
+        return {CHANNELS[0]: data["last_id"]}
+    return {}
 
 
-def save_last(n):
+def save_state(state):
     with open(STATE_FILE, "w") as f:
-        json.dump({"last_id": n}, f)
+        json.dump({"last_ids": state}, f)
 
 
-def send(text: str, mid: int):
-    body = f"{text[:3800]}\n\nhttps://t.me/{CHANNEL}/{mid}"
+def send(channel: str, text: str, mid: int):
+    body = f"[{channel}]\n{text[:3800]}\n\nhttps://t.me/{channel}/{mid}"
     data = urllib.parse.urlencode({"chat_id": CHAT_ID, "text": body}).encode()
     urllib.request.urlopen(
         f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", data=data, timeout=30
     )
 
 
-def main():
-    last = load_last()
+def process(channel: str, state: dict):
+    last = state.get(channel)
     msgs = {}
-    url = f"https://t.me/s/{CHANNEL}"
+    url = f"https://t.me/s/{channel}"
     for _ in range(MAX_PAGES):
-        items = parse(fetch(url))
+        items = parse(fetch(url), channel)
         if not items:
             break
         for mid, text in items:
@@ -97,20 +103,30 @@ def main():
         oldest = min(mid for mid, _ in items)
         if last is None or oldest <= last:
             break
-        url = f"https://t.me/s/{CHANNEL}?before={oldest}"
+        url = f"https://t.me/s/{channel}?before={oldest}"
 
     if not msgs:
         return
     newest = max(msgs)
     if last is None:
-        # ilk çalışma: eski mesajları gönderme, sadece başlangıç noktasını kaydet
-        save_last(newest)
+        # bu kanal için ilk çalışma: eski mesajları gönderme, başlangıç noktasını kaydet
+        state[channel] = newest
         return
 
     for mid in sorted(msgs):
         if mid > last and msgs[mid] and matches(msgs[mid]):
-            send(msgs[mid], mid)
-    save_last(max(newest, last))
+            send(channel, msgs[mid], mid)
+    state[channel] = max(newest, last)
+
+
+def main():
+    state = load_state()
+    for channel in CHANNELS:
+        try:
+            process(channel, state)
+        except Exception as e:  # bir kanal hata verirse diğerleri devam etsin
+            print(f"{channel}: hata: {e}")
+    save_state(state)
 
 
 if __name__ == "__main__":
